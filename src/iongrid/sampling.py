@@ -14,7 +14,7 @@ def cartesian(**params):
     return [dict(zip(params, row)) for row in product(*(axis.tolist() for axis in axes))]
 
 
-def lhs(bounds, *, samples, seed=None, anchors=True, logarithmic=(), **fixed):
+def lhs(bounds, *, samples, seed=None, anchors=True, logarithmic=(), method="lhs", **fixed):
     """Sample bounds, counting two optional anchors per dimension in samples."""
     names = tuple(bounds)
     if not names or set(names) & fixed.keys() or set(logarithmic) - set(names):
@@ -29,8 +29,17 @@ def lhs(bounds, *, samples, seed=None, anchors=True, logarithmic=(), **fixed):
     if samples < max(1, count):
         raise ValueError(f"samples must be at least {max(1, count)}")
     interior = samples - count
-    unit = (qmc.LatinHypercube(len(names), seed=seed).random(interior)
-            if interior else np.empty((0, len(names))))
+    if method not in {"lhs", "sobol"}:
+        raise ValueError("method must be 'lhs' or 'sobol'")
+    if method == "sobol":
+        if anchors:
+            raise ValueError("method='sobol' requires anchors=False")
+        if interior < 1 or interior & (interior - 1):
+            raise ValueError("method='sobol' requires samples to be a power of two")
+        unit = qmc.Sobol(len(names), scramble=True, seed=seed).random_base2(interior.bit_length() - 1)
+    else:
+        unit = (qmc.LatinHypercube(len(names), seed=seed).random(interior)
+                if interior else np.empty((0, len(names))))
     if anchors:
         rng = np.random.default_rng(seed)
         boundary = rng.random((count, len(names)))

@@ -21,6 +21,8 @@ def _defaults(par):
         line for line in par.splitlines() if line.strip() and not line.lstrip().startswith("#")
     )}
 
+# Alpha elements:
+ALPHA = ("o", "ne", "mg", "si", "s", "ar", "ca")   # scaled together by alphaabund
 
 @dataclass(frozen=True)
 class XstarPoint:
@@ -31,6 +33,21 @@ class XstarPoint:
     logluminosity: float | None = None
     gamma: float | None = None
     feabund: float | None = None
+    alphaabund: float | None = None
+    nifeabund: float | None = None   # (A_Ni/A_Fe) relative to the template ratio
+
+    def _abundances(self, defaults):
+        out = {}
+        fe = 1.0 if self.feabund is None else self.feabund
+        ni = 1.0 if self.nifeabund is None else self.nifeabund
+        if self.feabund is not None:
+            out["feabund"] = float(defaults["feabund"]) * fe
+        if self.alphaabund is not None:
+            for el in ALPHA:
+                out[f"{el}abund"] = float(defaults[f"{el}abund"]) * self.alphaabund
+        if self.feabund is not None or self.nifeabund is not None:
+            out["niabund"] = float(defaults["niabund"]) * fe * ni
+        return out
 
     def prepare(self, directory, *, template=None, text=None, sed=None):
         directory = Path(directory)
@@ -45,10 +62,12 @@ class XstarPoint:
             "rlrad38": None if self.logluminosity is None else 10 ** (self.logluminosity - 38),
             "rlogxi": self.logxi,
             "vturbi": self.vturb,
-            "feabund": self.feabund,
         }.items():
             if value is not None:
                 overrides[name] = value
+        overrides.update(self._abundances(defaults))
+        if sed is not None and self.gamma is not None:
+            raise ValueError("Native gamma conflicts with a tabulated SED; use a SED axis")
         files = {"xstar.par": par.encode()}
 
         if sed is not None:

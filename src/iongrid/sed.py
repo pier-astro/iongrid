@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import astropy.units as u
+import astropy.constants as const
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,28 @@ def spectrum(source):
             or np.any(photons < 0) or not np.any(photons > 0)):
         raise ValueError("Expected increasing positive keV and finite nonnegative photon density")
     return energy, photons
+
+
+def agn_sed(energy, t_ir, alpha_uv, lowcut_x, highcut_x):
+    """Big blue bump + X-ray power law. Free axes: log_t_bb, alpha_ox, gamma_x."""
+    # Constants:
+    K_BOLTZ = const.k_B.to(u.keV / u.K).value                            # Boltzmann constant (keV / K)
+    E_2500A = (2500 * u.AA).to(u.keV, equivalencies=u.spectral()).value  # Energy (keV) of 2500 Å, ~0.00496 keV
+    E_2KEV = 2.0                                                         # Energy (keV) of the X-ray anchor
+    def sed(log_t_bb, alpha_ox, gamma_x):
+        e = energy
+        # Big blue bump:
+        def bbb(x):
+            return x**alpha_uv * np.exp(-x / (K_BOLTZ * 10**log_t_bb)) * np.exp(-(K_BOLTZ * t_ir) / x)
+        # Flux at 2 keV:
+        f_2kev = bbb(E_2500A) * (E_2KEV / E_2500A) ** alpha_ox
+        # Shape of X-ray powerlaw:
+        shape = (e / E_2KEV) ** (1.0 - gamma_x) * np.exp(-(e - E_2KEV) / highcut_x)
+        # Re-scale X-ray powerlaw shape w/ flux at 2 keV and add low-energy cut-off:
+        xray = f_2kev * shape * np.exp(-lowcut_x / e + lowcut_x / E_2KEV)
+        # table() wants photons/keV, so divide F_freq by E:
+        return np.array([e, (bbb(e) + xray) / e])   
+    return table(sed, axes=("log_t_bb", "alpha_ox", "gamma_x"))
 
 
 def native_file(source):

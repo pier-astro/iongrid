@@ -6,7 +6,7 @@ Simulation parameters and execution settings live in editable Python recipes bes
 
 The package generates rest-frame absorption optical depths and emission spectra as typical for photo-ionisation codes.
 
-To apply outflow geometries or relativistic effects see the [RED-WINE](https://github.com/pier-astro/red-wine) code.
+To apply outflow geometries or relativistic effects see the [RED-WINE](https://github.com/pierpaolocondo/red-wine) code.
 
 ## Install
 

@@ -38,12 +38,15 @@ if SAMPLING == "cartesian":
 elif SAMPLING in ("lhs", "sobol"):
     # Full parameter space. Every population is sampled inside these bounds:
     BOUNDS = {
+        # SED:
         "log_t_bb":   (4.5, 5.5),
         "alpha_ox":   (-2.2, -0.8),
         "gamma_x":    (1.4, 2.6),
+        # Abundances:
         "alphaabund": (1/3, 3.0),
         "feabund":    (1/3, 3.0),
-        "nifeabund":  (0.63, 1.58),
+        "nifeabund":  (0.50, 2.0),
+        # Slab (not abundances):
         "lognh":      (20.0, 25.0),
         "logxi":      (2.0, 7.0),
         "vturb":      (50.0, 10000.0),
